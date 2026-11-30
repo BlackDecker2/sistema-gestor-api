@@ -1,5 +1,8 @@
 package com.santiago.inventario.controller;
 
+import com.santiago.inventario.dto.ProductoRequest;
+import com.santiago.inventario.dto.ProductoResponse;
+import com.santiago.inventario.mapper.ProductoMapper;
 import com.santiago.inventario.model.Producto;
 import com.santiago.inventario.service.ProductoService;
 import jakarta.validation.Valid;
@@ -20,52 +23,74 @@ public class ProductoController {
     }
 
     @PostMapping
-    public ResponseEntity<Producto> registrar(
-            @Valid @RequestBody Producto producto) {
+    public ResponseEntity<ProductoResponse> registrar(
+            @Valid @RequestBody ProductoRequest request) {
+
+        Producto producto = ProductoMapper.toEntity(request);
+        Producto registrado = productoService.registrar(producto);
+
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(productoService.registrar(producto));
+                .body(ProductoMapper.toResponse(registrado));
     }
 
     @GetMapping
-    public ResponseEntity<List<Producto>> listar() {
-        return ResponseEntity.ok(productoService.listar());
+    public ResponseEntity<List<ProductoResponse>> listar() {
+
+        List<ProductoResponse> productos = productoService.listar()
+                .stream()
+                .map(ProductoMapper::toResponse)
+                .toList();
+
+        return ResponseEntity.ok(productos);
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<Producto> buscarPorId(@PathVariable Long id) {
-        return ResponseEntity.ok(productoService.buscarPorId(id));
+    public ResponseEntity<ProductoResponse> buscarPorId(
+            @PathVariable Long id) {
+
+        Producto producto = productoService.buscarPorId(id);
+
+        return ResponseEntity.ok(ProductoMapper.toResponse(producto));
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<Producto> actualizar(
+    public ResponseEntity<ProductoResponse> actualizar(
             @PathVariable Long id,
-            @Valid @RequestBody Producto producto) {
-        return ResponseEntity.ok(productoService.actualizar(id, producto));
+            @Valid @RequestBody ProductoRequest request) {
+
+        Producto datos = ProductoMapper.toEntity(request);
+        Producto actualizado = productoService.actualizar(id, datos);
+
+        return ResponseEntity.ok(ProductoMapper.toResponse(actualizado));
     }
 
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> eliminar(@PathVariable Long id) {
+
         productoService.eliminar(id);
+
         return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/buscar")
-    public ResponseEntity<List<Producto>> buscar(
+    public ResponseEntity<List<ProductoResponse>> buscar(
             @RequestParam(required = false) String nombre,
             @RequestParam(required = false) String categoria) {
 
+        List<Producto> resultados;
+
         if (nombre != null && !nombre.isBlank()) {
-            return ResponseEntity.ok(
-                    productoService.buscarPorNombre(nombre)
-            );
+            resultados = productoService.buscarPorNombre(nombre);
+        } else if (categoria != null && !categoria.isBlank()) {
+            resultados = productoService.buscarPorCategoria(categoria);
+        } else {
+            return ResponseEntity.badRequest().build();
         }
 
-        if (categoria != null && !categoria.isBlank()) {
-            return ResponseEntity.ok(
-                    productoService.buscarPorCategoria(categoria)
-            );
-        }
+        List<ProductoResponse> respuesta = resultados.stream()
+                .map(ProductoMapper::toResponse)
+                .toList();
 
-        return ResponseEntity.badRequest().build();
+        return ResponseEntity.ok(respuesta);
     }
 }
